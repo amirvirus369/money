@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>داشبورد مدیریت خرج و درامد</title>
+    <!-- فونت وزیرمتن -->
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    <!-- آیکون‌های Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Vazirmatn', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            950: '#090d16',
+                            900: '#0f172a',
+                            800: '#1e293b',
+                            700: '#334155',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+        body {
+            background-color: #090d16;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row font-sans selection:bg-indigo-500 selection:text-white">
+
+    <!-- توکن CSRF جنگو -->
+    {% csrf_token %}
+
+    <!-- منوی موبایل -->
+    <div class="md:hidden flex items-center justify-between bg-dark-900 border-b border-dark-800 p-4 sticky top-0 z-30">
+        <div class="flex items-center gap-2 font-bold text-lg text-indigo-400">
+            <i data-lucide="wallet"></i>
+            <span>حسابدار من</span>
+        </div>
+        <button id="mobile-menu-btn" class="p-2 rounded-lg bg-dark-800 text-slate-300">
+            <i data-lucide="menu"></i>
+        </button>
+    </div>
+
+    <!-- سایدبار سمت راست -->
+    <aside id="sidebar" class="fixed inset-y-0 right-0 z-40 w-64 bg-dark-900 border-l border-dark-800 transform translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col justify-between md:static">
+        <div>
+            <!-- لوگو -->
+            <div class="hidden md:flex items-center gap-3 p-6 border-b border-dark-800">
+                <div class="p-2.5 bg-indigo-500/10 text-indigo-400 rounded-xl border border-indigo-500/20">
+                    <i data-lucide="wallet" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight">پولام کجا میرن ؟</h1>
+                    <p class="text-xs text-slate-400">مدیریت مالی </p>
+                </div>
+            </div>
+
+            <!-- انتخاب دوره / ماه -->
+            <div class="p-4 border-b border-dark-800">
+                <label class="block text-xs text-slate-400 mb-2">انتخاب دوره / ماه:</label>
+                <div class="relative">
+                    <select id="month-selector" onchange="changeMonth(this.value)" class="w-full bg-dark-800 border border-dark-700 text-slate-200 text-sm rounded-xl px-3 py-2.5 appearance-none focus:outline-none focus:border-indigo-500 transition-colors cursor-pointer">
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none"></i>
+                </div>
+            </div>
+
+            <!-- منوهای ناوبری -->
+            <nav class="p-4 space-y-1.5">
+                <button onclick="switchTab('overview')" id="nav-overview" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 cursor-pointer">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                    <span>دخل و خرج این ماه</span>
+                </button>
+                
+                <button onclick="switchTab('categories')" id="nav-categories" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-400 hover:bg-dark-800 hover:text-slate-200 transition-all cursor-pointer">
+                    <i data-lucide="pie-chart" class="w-5 h-5"></i>
+                    <span>دسته‌بندی‌ها</span>
+                </button>
+
+                <button onclick="switchTab('incomes')" id="nav-incomes" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-400 hover:bg-dark-800 hover:text-slate-200 transition-all cursor-pointer">
+                    <i data-lucide="trending-up" class="w-5 h-5"></i>
+                    <span>درآمد این ماه</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- دکمه ثبت سریع -->
+        <div class="p-4 border-t border-dark-800">
+            <button onclick="openModal()" class="w-full py-3 px-4 bg-gradient-to-l from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-xl font-medium text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/25 transition-all cursor-pointer">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                <span>ثبت تراکنش جدید</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- پس‌زمینه منوی موبایل -->
+    <div id="sidebar-backdrop" onclick="toggleMobileMenu()" class="fixed inset-0 bg-black/60 z-30 hidden md:hidden backdrop-blur-sm"></div>
+
+    <!-- محتوای اصلی -->
+    <main class="flex-1 flex flex-col min-w-0">
+        
+        <!-- بخش بالای صفحه (۴ کارت وضعیت) -->
+        <header class="p-4 md:p-6 border-b border-dark-800 bg-dark-900/50">
+            <div class="max-w-6xl mx-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    
+                    <!-- کارت ۱: وضعیت زمانی ماه شمسی -->
+                    <div class="bg-dark-800/80 border border-dark-700/80 rounded-2xl p-4 flex items-center gap-4">
+                        <div class="p-3 bg-blue-500/10 text-blue-400 rounded-xl">
+                            <i data-lucide="calendar" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-400 mb-1">وضعیت زمانی ماه</p>
+                            <h3 id="top-current-day" class="font-bold text-base text-slate-100">روز ۱ از ۳۰</h3>
+                            <p id="top-full-date" class="text-[11px] text-slate-500 mt-0.5">-</p>
+                        </div>
+                    </div>
+
+                    <!-- کارت ۲: حقوق / کل درآمد ماه -->
+                    <div class="bg-dark-800/80 border border-dark-700/80 rounded-2xl p-4 flex items-center gap-4">
+                        <div class="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl">
+                            <i data-lucide="banknote" class="w-6 h-6"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between">
+                                <p class="text-xs text-slate-400 mb-1">حقوق / کل درآمد</p>
+                                <button onclick="openSalaryModal()" title="ویرایش حقوق پایه" class="text-slate-400 hover:text-indigo-400 transition-colors p-1 rounded-lg hover:bg-dark-700/50 cursor-pointer">
+                                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                            <h3 id="top-total-income" class="font-bold text-base text-emerald-400 truncate">۰ تومان</h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5">بودجه کل این دوره</p>
+                        </div>
+                    </div>
+
+                    <!-- کارت ۳: مقدار خرج شده -->
+                    <div class="bg-dark-800/80 border border-dark-700/80 rounded-2xl p-4 flex items-center gap-4">
+                        <div class="p-3 bg-rose-500/10 text-rose-400 rounded-xl">
+                            <i data-lucide="trending-down" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-400 mb-1">مقدار خرج شده</p>
+                            <h3 id="top-total-expense" class="font-bold text-base text-rose-400">۰ تومان</h3>
+                            <p id="top-expense-percent" class="text-[11px] text-slate-500 mt-0.5">۰٪ از کل درآمد</p>
+                        </div>
+                    </div>
+
+                    <!-- کارت ۴: باقی‌مانده از حقوق -->
+                    <div class="bg-dark-800/80 border border-dark-700/80 rounded-2xl p-4 flex flex-col justify-center">
+                        <div class="flex items-center justify-between mb-1">
+                            <p class="text-xs text-slate-400">باقی‌مانده از حقوق</p>
+                            <span id="top-remaining-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400">وضعیت نرمال</span>
+                        </div>
+                        <h3 id="top-remaining-balance" class="font-bold text-lg text-slate-100 mb-2">۰ تومان</h3>
+                        <div class="w-full bg-dark-950 rounded-full h-1.5 overflow-hidden">
+                            <div id="budget-progress-bar" class="bg-emerald-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </header>
+
+        <!-- بدنه متغیر صفحات -->
+        <div class="p-4 md:p-6 flex-1 max-w-6xl w-full mx-auto">
+
+            <!-- ================= تب ۱: دخل و خرج این ماه ================= -->
+            <section id="view-overview" class="space-y-6">
+                
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-dark-900 p-4 rounded-2xl border border-dark-800">
+                    <div class="flex bg-dark-950 p-1 rounded-xl border border-dark-800 w-fit">
+                        <button onclick="setOverviewMode('categorized')" id="btn-mode-categorized" class="px-4 py-2 rounded-lg text-xs font-medium transition-all bg-indigo-600 text-white cursor-pointer">
+                            خلاصه دسته‌بندی‌ها
+                        </button>
+                        <button onclick="setOverviewMode('all')" id="btn-mode-all" class="px-4 py-2 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white cursor-pointer">
+                            کلی (ریز تراکنش‌ها)
+                        </button>
+                    </div>
+
+                    <div id="color-legend" class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> عبور از ۷۰٪ سقف / ۳ دسته پرخرج</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> مصرف متوسط</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> کنترل‌شده / کم‌خرج</span>
+                    </div>
+                </div>
+
+                <!-- حالت الف: خلاصه دسته‌بندی‌ها -->
+                <div id="overview-categorized-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                </div>
+
+                <!-- حالت ب: ریز تراکنش‌های این ماه -->
+                <div id="overview-all-container" class="hidden space-y-3">
+                    <div class="flex items-center gap-2 mb-2">
+                        <button onclick="filterAllTransactions('all', this)" class="filter-chip px-3.5 py-1.5 rounded-lg text-xs bg-indigo-600 text-white border border-indigo-500 cursor-pointer transition-all">همه</button>
+                        <button onclick="filterAllTransactions('expense', this)" class="filter-chip px-3.5 py-1.5 rounded-lg text-xs bg-dark-900 text-slate-400 border border-dark-800 hover:text-white cursor-pointer transition-all">فقط مخارج</button>
+                        <button onclick="filterAllTransactions('income', this)" class="filter-chip px-3.5 py-1.5 rounded-lg text-xs bg-dark-900 text-slate-400 border border-dark-800 hover:text-white cursor-pointer transition-all">فقط درآمدها</button>
+                    </div>
+
+                    <div id="transactions-list" class="space-y-2.5">
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- ================= تب ۲: دسته‌بندی‌ها ================= -->
+            <section id="view-categories" class="hidden space-y-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold">دسته‌بندی‌های هزینه</h2>
+                        <p class="text-xs text-slate-400 mt-1">روی هر دسته‌بندی کلیک کنید تا ریز مخارج آن پایین صفحه باز شود</p>
+                    </div>
+                    <button onclick="openCategoryModal()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-medium flex items-center gap-2 transition-colors shadow-lg shadow-indigo-600/20 cursor-pointer">
+                        <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                        <span>دسته‌بندی جدید</span>
+                    </button>
+                </div>
+
+                <!-- گرید دسته‌بندی‌ها (با دکمه حذف روی هر کارت) -->
+                <div id="categories-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                </div>
+
+                <!-- بخش بازشونده جزئیات دسته‌بندی انتخاب‌شده -->
+                <div id="selected-category-details" class="bg-dark-900 border border-indigo-500/30 rounded-2xl p-5 hidden shadow-xl transition-all">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-dark-800 pb-4 mb-4">
+                        <div class="flex items-center gap-3">
+                            <div id="cat-detail-icon" class="p-3 bg-indigo-500/15 text-indigo-400 rounded-xl">
+                                <i data-lucide="tag" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 id="cat-detail-title" class="font-bold text-base text-white">نام دسته‌بندی</h3>
+                                    <span id="cat-detail-ceiling-badge" class="hidden text-[11px] px-2 py-0.5 rounded-md bg-dark-800 text-slate-300 border border-dark-700"></span>
+                                </div>
+                                <p id="cat-detail-count" class="text-xs text-slate-400 mt-0.5">۰ تراکنش ثبت شده</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between sm:justify-end gap-3">
+                            <div class="text-right sm:text-left ml-2">
+                                <p class="text-xs text-slate-400">مجموع هزینه این دسته</p>
+                                <p id="cat-detail-total" class="font-bold text-base text-rose-400">۰ تومان</p>
+                            </div>
+                            <button id="cat-detail-delete-btn" title="حذف کامل این دسته‌بندی" class="p-2 text-rose-400 hover:text-white bg-rose-500/10 hover:bg-rose-600 border border-rose-500/20 rounded-xl transition-colors cursor-pointer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="closeCategoryDetail()" title="بستن" class="p-2 text-slate-400 hover:text-white bg-dark-800 rounded-xl cursor-pointer">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="cat-detail-list" class="space-y-2.5">
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= تب ۳: درآمد این ماه ================= -->
+            <section id="view-incomes" class="hidden space-y-6">
+                <div class="bg-dark-900 border border-dark-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-emerald-400">منابع درآمد این ماه</h2>
+                        <p class="text-xs text-slate-400 mt-1">شامل حقوق پایه و سایر واریزی‌های ثبت شده در این دوره (با حذف، کادرهای بالا خودکار آپدیت می‌شوند)</p>
+                    </div>
+                    <button onclick="openModal('income')" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-medium flex items-center gap-2 w-fit transition-colors shadow-lg shadow-emerald-600/20 cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>ثبت درآمد جدید</span>
+                    </button>
+                </div>
+
+                <div id="incomes-list" class="space-y-2.5">
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- دکمه شناور ثبت سریع -->
+    <button onclick="openModal()" title="افزودن خرج یا درآمد" class="fixed bottom-6 left-6 z-30 w-14 h-14 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full shadow-2xl shadow-indigo-600/40 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer">
+        <i data-lucide="plus" class="w-7 h-7"></i>
+    </button>
+
+    <!-- ================= مودال ۱: ثبت خرج و درآمد ================= -->
+    <div id="transaction-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-dark-900 border border-dark-700 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between p-4 border-b border-dark-800">
+                <h3 class="font-bold text-base">ثبت تراکنش جدید</h3>
+                <button onclick="closeModal()" class="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-dark-800 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="transaction-form" onsubmit="handleTransactionSubmit(event)" class="p-5 space-y-4">
+                <div class="grid grid-cols-2 gap-2 p-1 bg-dark-950 rounded-xl border border-dark-800">
+                    <button type="button" id="type-expense-btn" onclick="setTransactionType('expense')" class="py-2.5 rounded-lg text-sm font-medium transition-all bg-rose-600 text-white flex items-center justify-center gap-2 cursor-pointer">
+                        <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+                        <span>خرج (هزینه)</span>
+                    </button>
+                    <button type="button" id="type-income-btn" onclick="setTransactionType('income')" class="py-2.5 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white flex items-center justify-center gap-2 cursor-pointer">
+                        <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                        <span>درآمد (واریزی)</span>
+                    </button>
+                </div>
+                <input type="hidden" id="tx-type" value="expense">
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">عنوان تراکنش <span class="text-rose-500">*</span></label>
+                    <input type="text" id="tx-title" required placeholder="مثلاً: خرید سوپرمارکت، حقوق، پروژه..." class="w-full bg-dark-800 border border-dark-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">مبلغ (تومان) <span class="text-rose-500">*</span></label>
+                    <input type="text" id="tx-amount" required
+                    placeholder="مثلاً: 250,000"
+                    inputmode="numeric"
+                    class="w-full bg-dark-800 border border-dark-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
+                    dir="ltr">               
+                 </div>
+
+                <div id="category-field-wrapper" class="transition-all duration-300">
+                    <label class="block text-xs text-slate-400 mb-1.5">دسته‌بندی هزینه</label>
+                    <div class="relative">
+                        <select id="tx-category" class="w-full bg-dark-800 border border-dark-700 rounded-xl px-3.5 py-2.5 text-sm text-white appearance-none focus:outline-none focus:border-indigo-500">
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none"></i>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1.5">تاریخ (شمسی)</label>
+                        <input type="text" id="tx-date" required class="w-full bg-dark-800 border border-dark-700 rounded-xl px-3 py-2 text-sm text-white text-center focus:outline-none focus:border-indigo-500" dir="ltr">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1.5">ساعت</label>
+                        <input type="time" id="tx-time" required class="w-full bg-dark-800 border border-dark-700 rounded-xl px-3 py-2 text-sm text-white text-center focus:outline-none focus:border-indigo-500" dir="ltr">
+                    </div>
+                </div>
+
+                <div class="pt-2 flex items-center gap-3">
+                    <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                        ذخیره تراکنش
+                    </button>
+                    <button type="button" onclick="closeModal()" class="px-4 py-2.5 bg-dark-800 hover:bg-dark-700 text-slate-300 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                        انصراف
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= مودال ۲: ایجاد دسته‌بندی جدید ================= -->
+    <div id="category-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-dark-900 border border-dark-700 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between p-4 border-b border-dark-800">
+                <div class="flex items-center gap-2">
+                    <div class="p-2 bg-indigo-500/15 text-indigo-400 rounded-lg">
+                        <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                    </div>
+                    <h3 class="font-bold text-base">ایجاد دسته‌بندی جدید</h3>
+                </div>
+                <button onclick="closeCategoryModal()" class="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-dark-800 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleCategorySubmit(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">نام دسته‌بندی <span class="text-rose-500">*</span></label>
+                    <input type="text" id="cat-name-input" required placeholder="مثلاً: پوشاک، قسط وام، باشگاه..." class="w-full bg-dark-800 border border-dark-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">
+                        سقف بودجه ماهانه (تومان) 
+                        <span class="text-slate-500 text-[11px]">(اختیاری - خالی بگذارید تا بدون سقف باشد)</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="cat-ceiling-input"
+                        inputmode="numeric"
+                        placeholder="مثلاً: 5,000,000"
+                        class="w-full bg-dark-800 border border-dark-700 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                        dir="ltr"
+                    >                   
+                     <p class="text-[11px] text-slate-500 mt-1">در صورت تعیین سقف، مصرف بالای ۷۰٪ به عنوان هشدار قرمز نمایش داده می‌شود.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-2">انتخاب آیکون</label>
+                    <input type="hidden" id="cat-icon-input" value="tag">
+                    <div id="icon-picker-grid" class="grid grid-cols-6 gap-2">
+                    </div>
+                </div>
+
+                <div class="pt-2 flex items-center gap-3">
+                    <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                        ایجاد دسته‌بندی
+                    </button>
+                    <button type="button" onclick="closeCategoryModal()" class="px-4 py-2.5 bg-dark-800 hover:bg-dark-700 text-slate-300 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                        انصراف
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= مودال ۳: تایید حذف دسته‌بندی ================= -->
+    <div id="delete-category-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-dark-900 border border-rose-500/30 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div class="p-5 space-y-4">
+                <div class="flex items-center gap-3">
+                    <div class="p-3 bg-rose-500/15 text-rose-400 rounded-xl shrink-0">
+                        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base text-white">حذف دسته‌بندی «<span id="del-cat-name" class="text-rose-400"></span>»</h3>
+                        <p class="text-xs text-slate-400 mt-1">آیا از حذف این دسته‌بندی مطمئن هستید؟</p>
+                    </div>
+                </div>
+
+                <div id="del-cat-impact-box" class="bg-dark-950 border border-dark-800 rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5 leading-relaxed">
+                </div>
+
+                <div class="flex items-center gap-3 pt-2">
+                    <button onclick="confirmDeleteCategory()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                        بله، حذف شود
+                    </button>
+                    <button onclick="closeDeleteCategoryModal()" class="px-4 py-2.5 bg-dark-800 hover:bg-dark-700 text-slate-300 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                        انصراف
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= مودال ۴: ویرایش سریع حقوق پایه ================= -->
+    <div id="salary-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-dark-900 border border-dark-700 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between p-4 border-b border-dark-800">
+                <h3 class="font-bold text-base">ویرایش حقوق پایه این ماه</h3>
+                <button onclick="closeSalaryModal()" class="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-dark-800 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="handleSalarySubmit(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">مبلغ حقوق پایه (تومان)</label>
+                    <input type="number" id="salary-input" required min="0" class="w-full bg-dark-800 border border-dark-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono" dir="ltr">
+                </div>
+                <div class="flex items-center gap-3">
+                    <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                        بروزرسانی حقوق
+                    </button>
+                    <button type="button" onclick="closeSalaryModal()" class="px-4 py-2.5 bg-dark-800 hover:bg-dark-700 text-slate-300 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+                        انصراف
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= اسکریپت‌های منطق و ارتباط بدون رفرش با بک‌اند ================= -->
+    <script>
+        let backendState = {{ initial_state_json|safe }};
+        // جداکننده سه‌رقمی مبلغ هنگام تایپ
+        document.addEventListener('DOMContentLoaded', () => {
+            const amountInput = document.getElementById('tx-amount');
+
+            amountInput.addEventListener('input', function () {
+                let value = this.value.replace(/,/g, '');
+
+                // فقط اعداد مجاز باشند
+                value = value.replace(/\D/g, '');
+
+                // جداکننده سه‌رقمی
+                this.value = value.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            });
+        });
+
+        let uiState = {
+            overviewMode: 'categorized',
+            allFilter: 'all',
+            selectedCategoryTab: null,
+            pendingDeleteCategoryId: null
+        };
+
+        const AVAILABLE_ICONS = [
+            'tag', 'shopping-cart', 'home', 'car', 'coffee', 'laptop',
+            'heart-pulse', 'shirt', 'utensils', 'plane', 'gift', 'book-open'
+        ];
+
+        const formatMoney = (num) => {
+            return new Intl.NumberFormat('fa-IR').format(num) + ' تومان';
+        };
+
+        function getCSRFToken() {
+            return document.querySelector('[name=csrfmiddlewaretoken]').value;
+        }
+
+        async function postJSON(url, payload = {}) {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify(payload)
+            });
+            return await response.json();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderIconPicker();
+            renderAll();
+        });
+
+        function renderAll() {
+            const monthSelect = document.getElementById('month-selector');
+            monthSelect.innerHTML = backendState.monthsList.map(m =>
+                `<option value="${m.id}" ${m.id === backendState.activeMonthId ? 'selected' : ''}>${m.name}</option>`
+            ).join('');
+
+            document.getElementById('top-current-day').innerText = `روز ${backendState.dayInfo.current} از ${backendState.dayInfo.total}`;
+            document.getElementById('top-full-date').innerText = backendState.dayInfo.fullDateText;
+
+            const totalIncome = backendState.summary.income;
+            const totalExpense = backendState.summary.spent;
+            const remaining = backendState.summary.remainder;
+            const expensePercent = totalIncome > 0 ? Math.min(100, Math.round((totalExpense / totalIncome) * 100)) : 0;
+
+            document.getElementById('top-total-income').innerText = formatMoney(totalIncome);
+            document.getElementById('top-total-expense').innerText = formatMoney(totalExpense);
+            document.getElementById('top-expense-percent').innerText = `${expensePercent}٪ از کل درآمد`;
+            document.getElementById('top-remaining-balance').innerText = formatMoney(remaining);
+
+            const progressBar = document.getElementById('budget-progress-bar');
+            const badge = document.getElementById('top-remaining-badge');
+            progressBar.style.width = `${expensePercent}%`;
+
+            if (remaining < 0 || expensePercent > 85) {
+                progressBar.className = 'bg-rose-500 h-1.5 rounded-full transition-all duration-500';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400';
+                badge.innerText = remaining < 0 ? 'کسری بودجه' : 'هشدار مصرف';
+            } else if (expensePercent > 60) {
+                progressBar.className = 'bg-amber-500 h-1.5 rounded-full transition-all duration-500';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400';
+                badge.innerText = 'مصرف متوسط';
+            } else {
+                progressBar.className = 'bg-emerald-500 h-1.5 rounded-full transition-all duration-500';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400';
+                badge.innerText = 'وضعیت نرمال';
+            }
+
+            populateCategorySelect();
+            renderOverviewCategorized();
+            renderOverviewAll();
+            renderCategoriesTab();
+            renderIncomesTab();
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // خلاصه دسته‌بندی‌ها (با سقف و بدون سقف)
+        // ==========================================
+        function renderOverviewCategorized() {
+            const container = document.getElementById('overview-categorized-container');
+            const expenses = backendState.transactions.filter(t => t.type === 'expense');
+            const totalExpense = expenses.reduce((s, t) => s + t.amount, 0);
+
+            if (backendState.categories.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-500 text-sm bg-dark-900 rounded-2xl border border-dark-800">هیچ دسته‌بندی تعریف نشده است. از بخش دسته‌بندی‌ها یک مورد جدید بسازید.</div>`;
+                return;
+            }
+
+            const catData = backendState.categories.map(cat => {
+                const spent = expenses
+                    .filter(e => e.category === cat.id)
+                    .reduce((s, e) => s + e.amount, 0);
+                const hasCeiling = cat.ceiling !== null && cat.ceiling > 0;
+                const ceilingPercent = hasCeiling ? Math.round((spent / cat.ceiling) * 100) : null;
+                const shareOfTotal = totalExpense > 0 ? Math.round((spent / totalExpense) * 100) : 0;
+                return { ...cat, spent, hasCeiling, ceilingPercent, shareOfTotal };
+            });
+
+            const uncappedSorted = catData
+                .filter(c => !c.hasCeiling && c.spent > 0)
+                .sort((a, b) => b.spent - a.spent);
+            const top3UncappedIds = new Set(uncappedSorted.slice(0, 3).map(c => c.id));
+
+            catData.sort((a, b) => {
+                const aDanger = a.hasCeiling ? (a.ceilingPercent > 70) : top3UncappedIds.has(a.id);
+                const bDanger = b.hasCeiling ? (b.ceilingPercent > 70) : top3UncappedIds.has(b.id);
+                if (aDanger !== bDanger) return bDanger - aDanger;
+                return b.spent - a.spent;
+            });
+
+            container.innerHTML = catData.map(cat => {
+                let borderClass, bgClass, badgeClass, barClass, statusLabel, barWidth, rightMetricText, subFooterText;
+
+                if (cat.hasCeiling) {
+                    barWidth = Math.min(100, cat.ceilingPercent);
+                    rightMetricText = `${cat.ceilingPercent}٪ از سقف`;
+                    subFooterText = `سقف: ${formatMoney(cat.ceiling)} (باقی‌مانده: ${formatMoney(Math.max(0, cat.ceiling - cat.spent))})`;
+
+                    if (cat.ceilingPercent > 70) {
+                        borderClass = 'border-rose-500/60';
+                        bgClass = 'bg-rose-950/25';
+                        badgeClass = 'bg-rose-500/20 text-rose-400';
+                        barClass = 'bg-rose-500';
+                        statusLabel = cat.ceilingPercent >= 100 ? 'تکمیل / عبور از سقف!' : 'هشدار: بالای ۷۰٪ سقف';
+                    } else if (cat.ceilingPercent >= 40) {
+                        borderClass = 'border-amber-500/40';
+                        bgClass = 'bg-amber-950/15';
+                        badgeClass = 'bg-amber-500/15 text-amber-400';
+                        barClass = 'bg-amber-500';
+                        statusLabel = 'دارای سقف (متوسط)';
+                    } else {
+                        borderClass = 'border-emerald-500/40';
+                        bgClass = 'bg-emerald-950/15';
+                        badgeClass = 'bg-emerald-500/15 text-emerald-400';
+                        barClass = 'bg-emerald-500';
+                        statusLabel = 'دارای سقف (کنترل‌شده)';
+                    }
+                } else {
+                    barWidth = cat.shareOfTotal;
+                    rightMetricText = `${cat.shareOfTotal}٪ از کل مخارج`;
+                    subFooterText = 'بدون سقف تعیین‌شده';
+
+                    if (cat.spent === 0) {
+                        borderClass = 'border-dark-800';
+                        bgClass = 'bg-dark-900';
+                        badgeClass = 'bg-slate-800 text-slate-400';
+                        barClass = 'bg-slate-700';
+                        statusLabel = 'بدون هزینه';
+                    } else if (top3UncappedIds.has(cat.id)) {
+                        borderClass = 'border-rose-500/60';
+                        bgClass = 'bg-rose-950/25';
+                        badgeClass = 'bg-rose-500/20 text-rose-400';
+                        barClass = 'bg-rose-500';
+                        statusLabel = 'جزو ۳ دسته پرخرج';
+                    } else {
+                        borderClass = 'border-emerald-500/35';
+                        bgClass = 'bg-emerald-950/10';
+                        badgeClass = 'bg-emerald-500/15 text-emerald-400';
+                        barClass = 'bg-emerald-500';
+                        statusLabel = 'هزینه عادی';
+                    }
+                }
+
+                return `
+                    <div onclick="jumpToCategory(${cat.id})" class="p-4 rounded-2xl border ${borderClass} ${bgClass} transition-all hover:scale-[1.01] cursor-pointer flex flex-col justify-between gap-3.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="p-2.5 rounded-xl ${badgeClass} shrink-0">
+                                    <i data-lucide="${cat.icon}" class="w-5 h-5"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h4 class="font-bold text-sm text-slate-100 truncate">${cat.name}</h4>
+                                    <span class="inline-block text-[10px] mt-1 px-2 py-0.5 rounded-md ${badgeClass}">${statusLabel}</span>
+                                </div>
+                            </div>
+                            <span class="text-xs font-mono text-slate-300 shrink-0">${rightMetricText}</span>
+                        </div>
+
+                        <div>
+                            <div class="flex items-baseline justify-between mb-1.5">
+                                <span class="text-xs text-slate-400">مبلغ خرج‌شده:</span>
+                                <span class="font-bold text-base text-slate-100">${formatMoney(cat.spent)}</span>
+                            </div>
+                            <div class="w-full bg-dark-950/80 h-2 rounded-full overflow-hidden mb-1.5">
+                                <div class="${barClass} h-2 rounded-full transition-all duration-500" style="width: ${barWidth}%"></div>
+                            </div>
+                            <p class="text-[11px] text-slate-400 truncate">${subFooterText}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderOverviewAll() {
+            const listContainer = document.getElementById('transactions-list');
+            let filtered = [...backendState.transactions].reverse();
+
+            if (uiState.allFilter !== 'all') {
+                filtered = filtered.filter(t => t.type === uiState.allFilter);
+            }
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `<div class="text-center py-10 text-slate-500 text-sm bg-dark-900 rounded-2xl border border-dark-800">هیچ تراکنشی برای نمایش وجود ندارد.</div>`;
+                return;
+            }
+
+            listContainer.innerHTML = filtered.map(tx => createTransactionRowHTML(tx)).join('');
+        }
+
+        function createTransactionRowHTML(tx) {
+            const isExpense = tx.type === 'expense';
+            const catObj = backendState.categories.find(c => c.id === tx.category);
+            const catName = isExpense ? (catObj ? catObj.name : 'سایر مخارج') : 'درآمد / واریزی';
+
+            const colorClasses = isExpense
+                ? 'border-rose-500/20 bg-rose-950/10 hover:border-rose-500/40'
+                : 'border-emerald-500/20 bg-emerald-950/10 hover:border-emerald-500/40';
+
+            const amountColor = isExpense ? 'text-rose-400' : 'text-emerald-400';
+            const sign = isExpense ? '-' : '+';
+            const iconBg = isExpense ? 'bg-rose-500/10 text-rose-400' : 'bg-emerald-500/10 text-emerald-400';
+            const iconName = isExpense ? (catObj ? catObj.icon : 'arrow-down-left') : 'arrow-up-right';
+
+            return `
+                <div class="flex items-center justify-between p-3.5 rounded-xl border ${colorClasses} transition-all">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <div class="p-2.5 rounded-xl ${iconBg} shrink-0">
+                            <i data-lucide="${iconName}" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h4 class="font-bold text-sm text-slate-100 truncate">${tx.title}</h4>
+                            <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 mt-1">
+                                <span class="px-2 py-0.5 rounded bg-dark-800 text-slate-300">${catName}</span>
+                                <span>•</span>
+                                <span>${tx.date}</span>
+                                <span>ساعت ${tx.time}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 shrink-0 mr-2">
+                        <span class="font-bold text-sm sm:text-base ${amountColor}" dir="ltr">${sign} ${formatMoney(tx.amount)}</span>
+                        <button onclick="deleteTransaction(${tx.id})" title="حذف تراکنش" class="p-1.5 text-slate-500 hover:text-rose-400 rounded-lg hover:bg-dark-800 transition-colors cursor-pointer">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // تب دسته‌بندی‌ها + دکمه حذف هر دسته‌بندی
+        // ==========================================
+        function renderCategoriesTab() {
+            const grid = document.getElementById('categories-grid');
+            const expenses = backendState.transactions.filter(t => t.type === 'expense');
+
+            if (backendState.categories.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-10 text-slate-500 text-sm bg-dark-900 rounded-2xl border border-dark-800">هیچ دسته‌بندی وجود ندارد. روی «دسته‌بندی جدید» کلیک کنید.</div>`;
+                closeCategoryDetail(false);
+                return;
+            }
+
+            grid.innerHTML = backendState.categories.map(cat => {
+                const catExpenses = expenses.filter(e => e.category === cat.id);
+                const count = catExpenses.length;
+                const sum = catExpenses.reduce((s, e) => s + e.amount, 0);
+                const isSelected = uiState.selectedCategoryTab === cat.id;
+
+                const activeClass = isSelected
+                    ? 'border-indigo-500 bg-indigo-500/15 text-white ring-2 ring-indigo-500/30'
+                    : 'border-dark-800 bg-dark-900 text-slate-300 hover:border-dark-700';
+
+                return `
+                    <div onclick="selectCategoryDetail(${cat.id}, true)" class="relative group p-4 rounded-2xl border ${activeClass} flex flex-col items-center text-center gap-2 transition-all cursor-pointer">
+                        <!-- دکمه حذف دسته‌بندی -->
+                        <button type="button" onclick="event.stopPropagation(); openDeleteCategoryModal(${cat.id})" title="حذف دسته‌بندی" class="absolute top-2.5 left-2.5 p-1.5 rounded-lg bg-dark-800/90 text-slate-400 hover:bg-rose-600 hover:text-white transition-all cursor-pointer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+
+                        <div class="p-3 rounded-xl ${isSelected ? 'bg-indigo-500 text-white' : 'bg-dark-800 text-indigo-400'}">
+                            <i data-lucide="${cat.icon}" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-bold text-xs sm:text-sm">${cat.name}</span>
+                        <span class="text-[11px] text-slate-400">${count} مورد • ${formatMoney(sum)}</span>
+                        ${cat.ceiling ? `<span class="text-[10px] px-2 py-0.5 rounded bg-dark-800 text-indigo-300">سقف: ${formatMoney(cat.ceiling)}</span>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            if (uiState.selectedCategoryTab) {
+                const exists = backendState.categories.some(c => c.id === uiState.selectedCategoryTab);
+                if (exists) {
+                    selectCategoryDetail(uiState.selectedCategoryTab, false);
+                } else {
+                    closeCategoryDetail(false);
+                }
+            }
+        }
+
+        function selectCategoryDetail(catId, shouldScroll = true) {
+            uiState.selectedCategoryTab = catId;
+            const cat = backendState.categories.find(c => c.id === catId);
+            if (!cat) return;
+
+            const catExpenses = backendState.transactions
+                .filter(t => t.type === 'expense' && t.category === catId)
+                .reverse();
+            const total = catExpenses.reduce((s, t) => s + t.amount, 0);
+
+            const detailBox = document.getElementById('selected-category-details');
+            detailBox.classList.remove('hidden');
+
+            document.getElementById('cat-detail-title').innerText = cat.name;
+            document.getElementById('cat-detail-count').innerText = `${catExpenses.length} تراکنش ثبت شده در این دوره`;
+            document.getElementById('cat-detail-total').innerText = formatMoney(total);
+            document.getElementById('cat-detail-icon').innerHTML = `<i data-lucide="${cat.icon}" class="w-5 h-5"></i>`;
+            document.getElementById('cat-detail-delete-btn').onclick = () => openDeleteCategoryModal(cat.id);
+
+            const ceilBadge = document.getElementById('cat-detail-ceiling-badge');
+            if (cat.ceiling) {
+                ceilBadge.classList.remove('hidden');
+                ceilBadge.innerText = `سقف بودجه: ${formatMoney(cat.ceiling)}`;
+            } else {
+                ceilBadge.classList.add('hidden');
+            }
+
+            const list = document.getElementById('cat-detail-list');
+            if (catExpenses.length === 0) {
+                list.innerHTML = `<p class="text-center py-6 text-xs text-slate-500">هنوز هیچ خرجی برای این دسته‌بندی ثبت نشده است.</p>`;
+            } else {
+                list.innerHTML = catExpenses.map(tx => createTransactionRowHTML(tx)).join('');
+            }
+
+            if (shouldScroll) {
+                renderCategoriesTab();
+                lucide.createIcons();
+                setTimeout(() => {
+                    detailBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }, 60);
+            }
+        }
+
+        function closeCategoryDetail(rerender = true) {
+            uiState.selectedCategoryTab = null;
+            document.getElementById('selected-category-details').classList.add('hidden');
+            if (rerender) {
+                renderCategoriesTab();
+                lucide.createIcons();
+            }
+        }
+
+        function jumpToCategory(catId) {
+            switchTab('categories');
+            selectCategoryDetail(catId, true);
+        }
+
+        // ==========================================
+        // مودال تایید حذف دسته‌بندی و همگام‌سازی مبالغ
+        // ==========================================
+        function openDeleteCategoryModal(catId) {
+            const cat = backendState.categories.find(c => c.id === catId);
+            if (!cat) return;
+
+            uiState.pendingDeleteCategoryId = catId;
+            document.getElementById('del-cat-name').innerText = cat.name;
+
+            const relatedTxs = backendState.transactions.filter(t => t.category === catId);
+            const expTotal = relatedTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+            const incTotal = relatedTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+
+            const impactBox = document.getElementById('del-cat-impact-box');
+            if (relatedTxs.length === 0) {
+                impactBox.innerHTML = `<p class="text-slate-400">هیچ تراکنشی در این دسته‌بندی ثبت نشده است. با حذف آن تغییری در موجودی بالای صفحه ایجاد نمی‌شود.</p>`;
+            } else {
+                let lines = [`<p>این دسته‌بندی دارای <strong class="text-white">${relatedTxs.length} تراکنش</strong> در این دوره است که با حذف دسته‌بندی، آن‌ها نیز پاک می‌شوند:</p>`];
+                if (expTotal > 0) {
+                    lines.push(`<p class="text-emerald-400">• مبلغ <strong>${formatMoney(expTotal)}</strong> از مخارج کسر و به باقی‌مانده حساب اضافه می‌شود.</p>`);
+                }
+                if (incTotal > 0) {
+                    lines.push(`<p class="text-rose-400">• مبلغ <strong>${formatMoney(incTotal)}</strong> از کل درآمد کسر می‌شود.</p>`);
+                }
+                impactBox.innerHTML = lines.join('');
+            }
+
+            const modal = document.getElementById('delete-category-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeDeleteCategoryModal() {
+            uiState.pendingDeleteCategoryId = null;
+            const modal = document.getElementById('delete-category-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function confirmDeleteCategory() {
+            const catId = uiState.pendingDeleteCategoryId;
+            if (!catId) return;
+
+            const res = await postJSON(`/api/category/delete/${catId}/`, {
+                month_id: backendState.activeMonthId
+            });
+
+            if (res.status === 'ok') {
+                if (uiState.selectedCategoryTab === catId) {
+                    uiState.selectedCategoryTab = null;
+                    document.getElementById('selected-category-details').classList.add('hidden');
+                }
+                backendState = res.state;
+                closeDeleteCategoryModal();
+                renderAll();
+            }
+        }
+
+        // رندر تب درآمد این ماه
+        function renderIncomesTab() {
+            const list = document.getElementById('incomes-list');
+            const incomes = backendState.transactions.filter(t => t.type === 'income').reverse();
+
+            if (incomes.length === 0) {
+                list.innerHTML = `<div class="text-center py-10 text-slate-500 text-sm bg-dark-900 rounded-2xl border border-dark-800">هیچ درآمدی برای این ماه ثبت نشده است.</div>`;
+                return;
+            }
+
+            list.innerHTML = incomes.map(tx => createTransactionRowHTML(tx)).join('');
+        }
+
+        // ==========================================
+        // کنترل تب‌ها، فیلترها و تغییر دوره زمانی (AJAX)
+        // ==========================================
+        function switchTab(tabName) {
+            ['overview', 'categories', 'incomes'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-${t}`);
+                btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-400 hover:bg-dark-800 hover:text-slate-200 transition-all cursor-pointer';
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 cursor-pointer';
+
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar.classList.contains('translate-x-full') && window.innerWidth < 768) {
+                toggleMobileMenu();
+            }
+        }
+
+        function setOverviewMode(mode) {
+            uiState.overviewMode = mode;
+            const btnCat = document.getElementById('btn-mode-categorized');
+            const btnAll = document.getElementById('btn-mode-all');
+            const boxCat = document.getElementById('overview-categorized-container');
+            const boxAll = document.getElementById('overview-all-container');
+            const legend = document.getElementById('color-legend');
+
+            if (mode === 'categorized') {
+                btnCat.className = 'px-4 py-2 rounded-lg text-xs font-medium transition-all bg-indigo-600 text-white cursor-pointer';
+                btnAll.className = 'px-4 py-2 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white cursor-pointer';
+                boxCat.classList.remove('hidden');
+                boxAll.classList.add('hidden');
+                legend.classList.remove('hidden');
+            } else {
+                btnAll.className = 'px-4 py-2 rounded-lg text-xs font-medium transition-all bg-indigo-600 text-white cursor-pointer';
+                btnCat.className = 'px-4 py-2 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white cursor-pointer';
+                boxAll.classList.remove('hidden');
+                boxCat.classList.add('hidden');
+                legend.classList.add('hidden');
+            }
+        }
+
+        function filterAllTransactions(filterType, clickedBtn) {
+            uiState.allFilter = filterType;
+            document.querySelectorAll('.filter-chip').forEach(btn => {
+                btn.className = 'filter-chip px-3.5 py-1.5 rounded-lg text-xs bg-dark-900 text-slate-400 border border-dark-800 hover:text-white cursor-pointer transition-all';
+            });
+            clickedBtn.className = 'filter-chip px-3.5 py-1.5 rounded-lg text-xs bg-indigo-600 text-white border border-indigo-500 cursor-pointer transition-all';
+            renderOverviewAll();
+            lucide.createIcons();
+        }
+
+        async function changeMonth(monthId) {
+            const res = await fetch(`/api/month/${monthId}/`);
+            const data = await res.json();
+            if (data.status === 'ok') {
+                backendState = data.state;
+                uiState.selectedCategoryTab = null;
+                document.getElementById('selected-category-details').classList.add('hidden');
+                renderAll();
+            }
+        }
+
+        // ==========================================
+        // مودال ثبت تراکنش
+        // ==========================================
+        function openModal(defaultType = 'expense') {
+            const modal = document.getElementById('transaction-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            setTransactionType(defaultType);
+
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('tx-time').value = `${hours}:${minutes}`;
+
+            try {
+                const persianDate = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                }).format(now);
+                document.getElementById('tx-date').value = persianDate;
+            } catch (e) {
+                document.getElementById('tx-date').value = '1405/09/18';
+            }
+
+            document.getElementById('tx-title').value = '';
+            document.getElementById('tx-amount').value = '';
+            setTimeout(() => document.getElementById('tx-title').focus(), 100);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('transaction-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function setTransactionType(type) {
+            document.getElementById('tx-type').value = type;
+            const btnExpense = document.getElementById('type-expense-btn');
+            const btnIncome = document.getElementById('type-income-btn');
+            const catWrapper = document.getElementById('category-field-wrapper');
+            const catSelect = document.getElementById('tx-category');
+
+            if (type === 'expense') {
+                btnExpense.className = 'py-2.5 rounded-lg text-sm font-medium transition-all bg-rose-600 text-white flex items-center justify-center gap-2 cursor-pointer';
+                btnIncome.className = 'py-2.5 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white flex items-center justify-center gap-2 cursor-pointer';
+                catWrapper.classList.remove('opacity-40', 'pointer-events-none');
+                catSelect.disabled = false;
+            } else {
+                btnIncome.className = 'py-2.5 rounded-lg text-sm font-medium transition-all bg-emerald-600 text-white flex items-center justify-center gap-2 cursor-pointer';
+                btnExpense.className = 'py-2.5 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white flex items-center justify-center gap-2 cursor-pointer';
+                catWrapper.classList.add('opacity-40', 'pointer-events-none');
+                catSelect.disabled = true;
+            }
+        }
+
+        function populateCategorySelect() {
+            const select = document.getElementById('tx-category');
+            if (backendState.categories.length === 0) {
+                select.innerHTML = `<option value="">ابتدا یک دسته‌بندی بسازید</option>`;
+            } else {
+                select.innerHTML = backendState.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            }
+        }
+
+        async function handleTransactionSubmit(e) {
+            e.preventDefault();
+            const type = document.getElementById('tx-type').value;
+            const title = document.getElementById('tx-title').value.trim();
+            const amount = parseInt(
+            document.getElementById('tx-amount').value.replace(/,/g, ''),
+            10
+        );
+            const category = type === 'expense' ? document.getElementById('tx-category').value : null;
+            const date = document.getElementById('tx-date').value.trim();
+            const time = document.getElementById('tx-time').value;
+
+            if (!title || isNaN(amount) || amount <= 0) return;
+
+            const res = await postJSON('/api/transaction/add/', {
+                month_id: backendState.activeMonthId,
+                type,
+                title,
+                amount,
+                category,
+                date,
+                time
+            });
+
+            if (res.status === 'ok') {
+                backendState = res.state;
+                closeModal();
+                renderAll();
+            }
+        }
+
+        async function deleteTransaction(txId) {
+            const res = await postJSON(`/api/transaction/delete/${txId}/`);
+            if (res.status === 'ok') {
+                backendState = res.state;
+                renderAll();
+            }
+        }
+
+        // ==========================================
+        // مودال ایجاد دسته‌بندی جدید
+        // ==========================================
+        function renderIconPicker() {
+            const grid = document.getElementById('icon-picker-grid');
+            grid.innerHTML = AVAILABLE_ICONS.map((icon, idx) => `
+                <button type="button" onclick="selectCategoryIcon('${icon}', this)" class="icon-pick-btn p-2.5 rounded-xl border ${idx === 0 ? 'border-indigo-500 bg-indigo-500/20 text-indigo-400' : 'border-dark-700 bg-dark-800 text-slate-400 hover:text-white'} flex items-center justify-center transition-all cursor-pointer">
+                    <i data-lucide="${icon}" class="w-4 h-4"></i>
+                </button>
+            `).join('');
+        }
+
+        function selectCategoryIcon(iconName, btnEl) {
+            document.getElementById('cat-icon-input').value = iconName;
+            document.querySelectorAll('.icon-pick-btn').forEach(b => {
+                b.className = 'icon-pick-btn p-2.5 rounded-xl border border-dark-700 bg-dark-800 text-slate-400 hover:text-white flex items-center justify-center transition-all cursor-pointer';
+            });
+            btnEl.className = 'icon-pick-btn p-2.5 rounded-xl border border-indigo-500 bg-indigo-500/20 text-indigo-400 flex items-center justify-center transition-all cursor-pointer';
+        }
+
+        function openCategoryModal() {
+            document.getElementById('cat-name-input').value = '';
+            document.getElementById('cat-ceiling-input').value = '';
+            const modal = document.getElementById('category-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+            setTimeout(() => document.getElementById('cat-name-input').focus(), 100);
+        }
+
+        function closeCategoryModal() {
+            const modal = document.getElementById('category-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function handleCategorySubmit(e) {
+            e.preventDefault();
+            const name = document.getElementById('cat-name-input').value.trim();
+            const ceiling = document.getElementById('cat-ceiling-input').value.replace(/,/g, '');
+            const icon = document.getElementById('cat-icon-input').value;
+
+            if (!name) return;
+
+            const res = await postJSON('/api/category/add/', {
+                month_id: backendState.activeMonthId,
+                name,
+                ceiling,
+                icon
+            });
+
+            if (res.status === 'ok') {
+                backendState = res.state;
+                closeCategoryModal();
+                renderAll();
+            }
+        }
+
+        // ==========================================
+        // مودال ویرایش حقوق پایه
+        // ==========================================
+        function openSalaryModal() {
+            const firstIncome = backendState.transactions.find(t => t.type === 'income');
+            document.getElementById('salary-input').value = firstIncome ? firstIncome.amount : 0;
+            const modal = document.getElementById('salary-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('salary-input').focus(), 100);
+        }
+
+        function closeSalaryModal() {
+            const modal = document.getElementById('salary-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function handleSalarySubmit(e) {
+            e.preventDefault();
+            const amount = parseInt(document.getElementById('salary-input').value, 10);
+            if (isNaN(amount) || amount < 0) return;
+
+            const res = await postJSON('/api/salary/update/', {
+                month_id: backendState.activeMonthId,
+                amount
+            });
+
+            if (res.status === 'ok') {
+                backendState = res.state;
+                closeSalaryModal();
+                renderAll();
+            }
+        }
+
+        // منوی موبایل
+        document.getElementById('mobile-menu-btn').addEventListener('click', toggleMobileMenu);
+        function toggleMobileMenu() {
+            document.getElementById('sidebar').classList.toggle('translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            const amountInputs = [
+                'tx-amount',
+                'cat-ceiling-input'
+            ];
+
+            amountInputs.forEach(id => {
+                const input = document.getElementById(id);
+
+                if (!input) return;
+
+                input.addEventListener('input', function () {
+                    let value = this.value.replace(/,/g, '');
+                    value = value.replace(/\D/g, '');
+
+                    this.value = value.replace(
+                        /\B(?=(\d{3})+(?!\d))/g,
+                        ','
+                    );
+                });
+            });
+        });
+    </script>
+</body>
+</html>
